@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>子平八字精準排盤系統 </title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./lunar.js"></script>
+  <script src="./lunar.js?v=2"></script>
   <style>
     /* 手機 iOS 風格 3D 滾輪選擇器樣式 */
     .wheel-viewport {
@@ -212,10 +212,11 @@
         </div>
       </details>
 
-      <button id="btnRun" onclick="runBazi()"
-        class="w-full bg-[#d4af37] text-black font-bold py-3.5 rounded-xl hover:bg-[#e5c158] active:scale-[0.99] transition text-base sm:text-sm shadow-lg shadow-[#d4af37]/15">
+      <button type="button" id="btnRun"
+        class="w-full bg-[#d4af37] text-black font-bold py-3.5 rounded-xl hover:bg-[#e5c158] active:scale-[0.99] transition text-base sm:text-sm shadow-lg shadow-[#d4af37]/15 cursor-pointer touch-manipulation">
         立即排出精準四柱八字
       </button>
+      <div id="errBox" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-500/40 rounded-xl px-3.5 py-2.5"></div>
     </div>
 
     <!-- 排盤結果區 -->
@@ -308,7 +309,7 @@
       // 點擊項目直接平滑滾動至該項
       items.forEach((item, idx) => {
         item.addEventListener('click', () => {
-          el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
+          safeScrollTo(el, idx * ITEM_HEIGHT);
         });
       });
 
@@ -372,11 +373,34 @@
       });
     }
 
+    function safeScrollTo(el, top) {
+      try {
+        el.scrollTo({ top: top, behavior: 'smooth' });
+      } catch (e) {
+        el.scrollTop = top;
+      }
+    }
+
+    function syncWheelsToState() {
+      const readIdx = (id, len) => {
+        const el = document.getElementById(id);
+        if (!el) return 0;
+        return Math.min(Math.max(Math.round(el.scrollTop / ITEM_HEIGHT), 0), len - 1);
+      };
+      state.year = 1920 + readIdx('wYear', 121);
+      state.month = 1 + readIdx('wMonth', 12);
+      const maxDays = getDaysInMonth(state.year, state.month);
+      state.day = Math.min(1 + readIdx('wDay', maxDays), maxDays);
+      state.hour = readIdx('wHour', 24);
+      state.minute = readIdx('wMin', 60);
+      updateDtDisplay();
+    }
+
     function jumpTime(h, m) {
       state.hour = h;
       state.minute = m;
-      document.getElementById('wHour').scrollTo({ top: h * ITEM_HEIGHT, behavior: 'smooth' });
-      document.getElementById('wMin').scrollTo({ top: m * ITEM_HEIGHT, behavior: 'smooth' });
+      safeScrollTo(document.getElementById('wHour'), h * ITEM_HEIGHT);
+      safeScrollTo(document.getElementById('wMin'), m * ITEM_HEIGHT);
       updateDtDisplay();
     }
 
@@ -611,12 +635,22 @@
       };
     }
 
-    function runBazi() {
+    let btnResetTimer = null;
+
+    function runBazi(isManual) {
       const btn = document.getElementById('btnRun');
-      btn.innerText = '排盤計算中...';
-      btn.disabled = true;
+      const errBox = document.getElementById('errBox');
+      errBox.classList.add('hidden');
+      errBox.innerText = '';
 
       try {
+        if (typeof Solar === 'undefined') {
+          throw new Error('排盤引擎尚未載入完成，請重新整理頁面或點右下角以外部瀏覽器開啟');
+        }
+
+        // 強制先同步目前五欄滾輪的最新位置，避免在 LINE WebView 中 debounce 尚未觸發
+        syncWheelsToState();
+
         const data = calculateBazi({
           name: document.getElementById('name').value,
           birth_datetime: getFormattedBirthDatetime(),
@@ -627,7 +661,8 @@
           target_year: parseInt(document.getElementById('tyear').value, 10)
         });
 
-        document.getElementById('result').classList.remove('hidden');
+        const resultEl = document.getElementById('result');
+        resultEl.classList.remove('hidden');
         document.getElementById('tst').innerText = data.meta.true_solar_time;
         document.getElementById('offset').innerText = (data.meta.total_offset_min >= 0 ? '+' : '') + data.meta.total_offset_min;
         document.getElementById('lonOff').innerText = data.meta.lon_offset_min;
@@ -675,16 +710,31 @@
           : '<div class="col-span-12 text-gray-500">目標年份超出前八步大運範圍</div>';
 
         document.getElementById('raw').innerText = JSON.stringify(data, null, 2);
+
+        if (isManual) {
+          clearTimeout(btnResetTimer);
+          btn.innerText = '排盤已更新 ✓';
+          btnResetTimer = setTimeout(() => {
+            btn.innerText = '立即排出精準四柱八字';
+          }, 1200);
+          try {
+            resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } catch (e) {
+            resultEl.scrollIntoView(true);
+          }
+        }
       } catch (err) {
-        alert(err?.message || '計算失敗');
-      } finally {
-        btn.innerText = '立即排出精準四柱八字';
-        btn.disabled = false;
+        errBox.innerText = '排盤錯誤：' + ((err && err.message) ? err.message : '計算失敗');
+        errBox.classList.remove('hidden');
       }
     }
 
+    document.getElementById('btnRun').addEventListener('click', function () {
+      runBazi(true);
+    });
+
     initAllWheels();
-    runBazi();
+    runBazi(false);
   </script>
 </body>
 
