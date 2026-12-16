@@ -62,13 +62,7 @@
 
       <!-- 2. 手機／LINE 原生大字日期時間選擇器（不吃字、不卡頓、支援系統放大） -->
       <div class="space-y-3">
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <label class="text-sm text-gray-300">國曆出生日期與時間</label>
-          <span id="dtDisplay"
-            class="text-sm sm:text-base font-mono font-bold text-[#f3d06b] bg-[#0f1115] px-3 py-1.5 rounded-lg border border-[#d4af37]/40 break-words">
-            1980年 01月 01日 00時 00分
-          </span>
-        </div>
+        <label class="block text-sm text-gray-300">國曆出生日期與時間</label>
 
         <!-- 第一排：年 / 月 / 日 -->
         <div class="grid grid-cols-3 gap-2.5">
@@ -100,23 +94,6 @@
             <label for="selMin" class="block text-xs sm:text-sm text-gray-400 mb-1">出生分</label>
             <select id="selMin"
               class="bazi-select w-full min-h-[50px] bg-[#0f1115] border border-[#363b47] focus:border-[#d4af37] rounded-xl px-3 py-2.5 text-base sm:text-lg font-bold text-white outline-none touch-manipulation"></select>
-          </div>
-        </div>
-
-        <!-- 常用時辰快速選擇（自動換行，不隱藏在左右滑動列中，長輩一眼可見） -->
-        <div class="pt-1">
-          <div class="text-xs sm:text-sm text-gray-400 mb-2">快速選時辰：</div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-jump-h="0" data-jump-m="0"
-              class="jump-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f1115] border border-[#363b47] text-sm text-gray-200 active:border-[#d4af37] active:text-[#f3d06b] cursor-pointer touch-manipulation">子時 00:00</button>
-            <button type="button" data-jump-h="6" data-jump-m="0"
-              class="jump-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f1115] border border-[#363b47] text-sm text-gray-200 active:border-[#d4af37] active:text-[#f3d06b] cursor-pointer touch-manipulation">卯時 06:00</button>
-            <button type="button" data-jump-h="12" data-jump-m="0"
-              class="jump-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f1115] border border-[#363b47] text-sm text-gray-200 active:border-[#d4af37] active:text-[#f3d06b] cursor-pointer touch-manipulation">午時 12:00</button>
-            <button type="button" data-jump-h="18" data-jump-m="0"
-              class="jump-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f1115] border border-[#363b47] text-sm text-gray-200 active:border-[#d4af37] active:text-[#f3d06b] cursor-pointer touch-manipulation">酉時 18:00</button>
-            <button type="button" data-jump-h="23" data-jump-m="30"
-              class="jump-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f1115] border border-[#363b47] text-sm text-gray-200 active:border-[#d4af37] active:text-[#f3d06b] cursor-pointer touch-manipulation">晚子 23:30</button>
           </div>
         </div>
       </div>
@@ -200,11 +177,6 @@
         <h3 class="text-sm font-bold tracking-wider text-[#f3d06b] mb-3"><span id="tyearLabel"></span> 年十二流月干支</h3>
         <div id="liuyue" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2.5 text-center text-sm"></div>
       </div>
-
-      <details class="bg-[#161920] p-4 rounded-xl border border-[#2a2e37]">
-        <summary class="cursor-pointer text-sm text-gray-300">檢視排盤原始輸出 JSON</summary>
-        <pre id="raw" class="text-xs sm:text-sm mt-3 overflow-x-auto text-emerald-400"></pre>
-      </details>
     </div>
   </div>
 
@@ -239,11 +211,6 @@
       return String(n).padStart(2, '0');
     }
 
-    function updateDtDisplay() {
-      document.getElementById('dtDisplay').innerText =
-        `${state.year}年 ${pad2(state.month)}月 ${pad2(state.day)}日 ${pad2(state.hour)}時 ${pad2(state.minute)}分`;
-    }
-
     function getFormattedBirthDatetime() {
       return `${state.year}-${pad2(state.month)}-${pad2(state.day)} ${pad2(state.hour)}:${pad2(state.minute)}:00`;
     }
@@ -261,7 +228,6 @@
       if (state.day > maxDays) state.day = maxDays;
       const days = Array.from({ length: maxDays }, (_, i) => i + 1);
       fillSelect('selDay', days, v => `${pad2(v)}日`, state.day);
-      updateDtDisplay();
     }
 
     function syncSelectsToState() {
@@ -276,7 +242,6 @@
       if (!Number.isNaN(d)) state.day = Math.min(d, maxDays);
       if (!Number.isNaN(h)) state.hour = h;
       if (!Number.isNaN(min)) state.minute = min;
-      updateDtDisplay();
     }
 
     function initDateTimeSelects() {
@@ -301,33 +266,14 @@
       });
       document.getElementById('selDay').addEventListener('change', function (e) {
         state.day = parseInt(e.target.value, 10);
-        updateDtDisplay();
       });
       document.getElementById('selHour').addEventListener('change', function (e) {
         state.hour = parseInt(e.target.value, 10);
-        updateDtDisplay();
       });
       document.getElementById('selMin').addEventListener('change', function (e) {
         state.minute = parseInt(e.target.value, 10);
-        updateDtDisplay();
       });
     }
-
-    function jumpTime(h, m) {
-      state.hour = h;
-      state.minute = m;
-      document.getElementById('selHour').value = String(h);
-      document.getElementById('selMin').value = String(m);
-      updateDtDisplay();
-    }
-
-    Array.from(document.querySelectorAll('.jump-btn')).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const h = parseInt(btn.getAttribute('data-jump-h'), 10);
-        const m = parseInt(btn.getAttribute('data-jump-m'), 10);
-        jumpTime(h, m);
-      });
-    });
 
     // ==========================================
     // 59 個全球城市經度選單
@@ -632,8 +578,6 @@
         document.getElementById('liuyue').innerHTML = data.target_liuyue.length
           ? data.target_liuyue.map(m => `<div class="bg-[#0f1115] p-2.5 rounded-lg border border-[#2a2e37]"><div class="text-xs text-gray-300">${m.month_index}月</div><div class="font-bold text-base text-white mt-0.5">${m.ganzhi}</div></div>`).join('')
           : '<div class="col-span-full text-gray-400">目標年份超出前八步大運範圍</div>';
-
-        document.getElementById('raw').innerText = JSON.stringify(data, null, 2);
 
         if (isManual) {
           clearTimeout(btnResetTimer);
