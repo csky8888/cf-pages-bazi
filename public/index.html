@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>子平八字精準排盤系統 </title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 手機 iOS 風格 3D 滾輪選擇器樣式 */
+    .wheel-viewport {
+      position: relative;
+      height: 180px;
+      overflow: hidden;
+      background: #0b0d11;
+      border-radius: 14px;
+      border: 1px solid #2a2e37;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 上下漸層遮罩營造圓柱立體感 */
+    .wheel-viewport::before,
+    .wheel-viewport::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 68px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .wheel-viewport::before {
+      top: 0;
+      background: linear-gradient(to bottom, rgba(11, 13, 17, 0.96) 10%, rgba(11, 13, 17, 0.15) 100%);
+    }
+
+    .wheel-viewport::after {
+      bottom: 0;
+      background: linear-gradient(to top, rgba(11, 13, 17, 0.96) 10%, rgba(11, 13, 17, 0.15) 100%);
+    }
+
+    /* 中央金色選中指示框 */
+    .wheel-highlight {
+      position: absolute;
+      top: 50%;
+      left: 8px;
+      right: 8px;
+      height: 40px;
+      transform: translateY(-50%);
+      background: rgba(212, 175, 55, 0.12);
+      border-top: 1px solid rgba(212, 175, 55, 0.55);
+      border-bottom: 1px solid rgba(212, 175, 55, 0.55);
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .wheel-col {
+      height: 180px;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-top: 70px;
+      padding-bottom: 70px;
+      position: relative;
+      z-index: 10;
+    }
+
+    .wheel-col::-webkit-scrollbar {
+      display: none;
+    }
+
+    .wheel-item {
+      height: 40px;
+      line-height: 40px;
+      scroll-snap-align: center;
+      text-align: center;
+      font-size: 15px;
+      color: #6b7280;
+      transition: color 0.12s, transform 0.12s, font-weight 0.12s;
+      cursor: pointer;
+    }
+
+    .wheel-item.active {
+      color: #f3d06b;
+      font-weight: 700;
+      font-size: 17px;
+      transform: scale(1.06);
+    }
+  </style>
+</head>
+
+<body class="bg-[#0f1115] text-[#e5e0d8] min-h-screen p-3 sm:p-6 md:p-8 font-sans">
+  <div class="max-w-4xl mx-auto">
+    <!-- 頂部標題 -->
+    <div class="flex flex-col sm:flex-row justify-between sm:items-center border-b border-[#2a2e37] pb-3 mb-5 gap-1">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold text-white mt-0.5">子平八字四柱排盤</h1>
+      </div>
+      <div class="text-xs text-gray-400">上下滑動滾輪選擇出生年月日時分</div>
+    </div>
+
+    <!-- 輸入表單卡片 -->
+    <div class="bg-[#161920] p-4 sm:p-5 rounded-2xl border border-[#2a2e37] mb-6 space-y-4">
+      <!-- 1. 姓名與性別分段按鈕 (大拇指好點擊) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-gray-400">命主姓名 / 稱呼</label>
+          <input id="name" value="測試命主"
+            class="w-full bg-[#0f1115] border border-[#2a2e37] rounded-xl px-3.5 py-2.5 mt-1 text-base sm:text-sm focus:border-[#d4af37] outline-none" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-400">性別 (決定大運順逆)</label>
+          <div class="grid grid-cols-2 gap-2 mt-1 bg-[#0f1115] p-1 rounded-xl border border-[#2a2e37]">
+            <button type="button" id="btnMale" onclick="setGender('male')"
+              class="py-2 rounded-lg text-sm font-bold bg-[#d4af37] text-black transition">乾造 (男)</button>
+            <button type="button" id="btnFemale" onclick="setGender('female')"
+              class="py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition">坤造 (女)</button>
+          </div>
+          <input type="hidden" id="gender" value="male" />
+        </div>
+      </div>
+
+      <!-- 2. 手機滾輪出生時間選擇器 (年 / 月 / 日 / 時 / 分) -->
+      <div>
+        <div class="flex flex-wrap justify-between items-center mb-1.5 gap-2">
+          <label class="text-xs text-gray-400">國曆出生日期與時間（直接上下滑動各欄）</label>
+          <span id="dtDisplay"
+            class="text-xs font-mono font-bold text-[#d4af37] bg-[#0f1115] px-2.5 py-1 rounded-lg border border-[#d4af37]/30">
+            1980年 01月 01日 00時 00分
+          </span>
+        </div>
+
+        <!-- 五欄同步滾輪容器 -->
+        <div class="wheel-viewport">
+          <div class="wheel-highlight"></div>
+          <!-- 欄位標題列 -->
+          <div class="grid grid-cols-5 text-[10px] text-gray-500 text-center pt-1.5 relative z-30 pointer-events-none">
+            <span>年</span><span>月</span><span>日</span><span>時 (24h)</span><span>分</span>
+          </div>
+          <div class="grid grid-cols-5 -mt-4">
+            <div id="wYear" class="wheel-col"></div>
+            <div id="wMonth" class="wheel-col"></div>
+            <div id="wDay" class="wheel-col"></div>
+            <div id="wHour" class="wheel-col"></div>
+            <div id="wMin" class="wheel-col"></div>
+          </div>
+        </div>
+
+        <!-- 常用時辰快速跳轉膠囊 (方便不確定精確分鐘或想快速測試時點選) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pt-2 pb-1 text-[11px] no-scrollbar">
+          <span class="text-gray-500 shrink-0">快速跳時：</span>
+          <button type="button" onclick="jumpTime(0, 30)"
+            class="shrink-0 px-2.5 py-1 rounded-full bg-[#0f1115] border border-[#2a2e37] text-gray-300 active:border-[#d4af37]">早子
+            00:30</button>
+          <button type="button" onclick="jumpTime(6, 0)"
+            class="shrink-0 px-2.5 py-1 rounded-full bg-[#0f1115] border border-[#2a2e37] text-gray-300 active:border-[#d4af37]">卯時
+            06:00</button>
+          <button type="button" onclick="jumpTime(12, 0)"
+            class="shrink-0 px-2.5 py-1 rounded-full bg-[#0f1115] border border-[#2a2e37] text-gray-300 active:border-[#d4af37]">午時
+            12:00</button>
+          <button type="button" onclick="jumpTime(18, 0)"
+            class="shrink-0 px-2.5 py-1 rounded-full bg-[#0f1115] border border-[#2a2e37] text-gray-300 active:border-[#d4af37]">酉時
+            18:00</button>
+          <button type="button" onclick="jumpTime(23, 30)"
+            class="shrink-0 px-2.5 py-1 rounded-full bg-[#0f1115] border border-[#2a2e37] text-gray-300 active:border-[#d4af37]">晚子
+            23:30</button>
+        </div>
+      </div>
+
+      <!-- 3. 出生地城市與經度 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2">
+          <label class="text-xs text-gray-400">出生地城市預設（自動帶入經度計算真太陽時）</label>
+          <select id="citySel"
+            class="w-full bg-[#0f1115] border border-[#2a2e37] rounded-xl px-3 py-2.5 mt-1 text-base sm:text-sm text-[#d4af37] outline-none"></select>
+        </div>
+        <div>
+          <label class="text-xs text-gray-400">出生地經度 (東經為正)</label>
+          <input id="lon" type="number" inputmode="decimal" step="0.0001" value="121.1440"
+            class="w-full bg-[#0f1115] border border-[#2a2e37] rounded-xl px-3 py-2.5 mt-1 text-base sm:text-sm outline-none" />
+        </div>
+      </div>
+
+      <!-- 4. 進階曆法設定（預設收合，保持手機畫面清爽） -->
+      <details class="bg-[#0f1115] rounded-xl border border-[#2a2e37] px-3.5 py-2.5">
+        <summary class="cursor-pointer text-xs text-gray-400 select-none">進階排盤參數（早晚子時流派 / 天文均時差 / 流年年份）</summary>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-[#2a2e37]/70">
+          <div>
+            <label class="text-xs text-gray-400">子時換日流派</label>
+            <select id="sect" class="w-full bg-[#161920] border border-[#2a2e37] rounded-lg px-2.5 py-2 mt-1 text-xs">
+              <option value="2">00:00 換日 (傳統早晚子)</option>
+              <option value="1">23:00 換日</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">天文均時差 (EoT)</label>
+            <select id="eot" class="w-full bg-[#161920] border border-[#2a2e37] rounded-lg px-2.5 py-2 mt-1 text-xs">
+              <option value="true">啟用均時差修正</option>
+              <option value="false">僅計算經度時差</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">流年十二月查看年份</label>
+            <input id="tyear" type="number" inputmode="numeric" value="2027"
+              class="w-full bg-[#161920] border border-[#2a2e37] rounded-lg px-2.5 py-2 mt-1 text-xs" />
+          </div>
+        </div>
+      </details>
+
+      <button id="btnRun" onclick="runBazi()"
+        class="w-full bg-[#d4af37] text-black font-bold py-3.5 rounded-xl hover:bg-[#e5c158] active:scale-[0.99] transition text-base sm:text-sm shadow-lg shadow-[#d4af37]/15">
+        立即排出精準四柱八字
+      </button>
+    </div>
+
+    <!-- 排盤結果區 -->
+    <div id="result" class="hidden space-y-5">
+      <div class="bg-[#161920] p-4 rounded-xl border border-[#2a2e37] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <div>真太陽時：<strong id="tst" class="text-[#d4af37] text-sm"></strong></div>
+        <div>總時差修正：<strong id="offset" class="text-white"></strong> 分鐘 (經度 <span id="lonOff"></span> + 均時差 <span
+            id="eotOff"></span>)</div>
+        <div>農曆與干支：<strong id="lunarDate" class="text-gray-300"></strong></div>
+        <div class="sm:col-span-3 text-gray-400 pt-1 border-t border-[#2a2e37]/60">交節時刻參考：<span id="jieqi"></span></div>
+      </div>
+
+      <!-- 四柱卡片 -->
+      <div id="pillars" class="grid grid-cols-4 gap-2 sm:gap-3 text-center"></div>
+
+      <!-- 五行能量與大運 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-[#161920] p-4 rounded-xl border border-[#2a2e37]">
+          <h3 class="text-xs uppercase tracking-wider text-[#d4af37] mb-3">原局八字五行分佈</h3>
+          <div id="wuxingBars" class="space-y-2 text-xs"></div>
+        </div>
+        <div class="md:col-span-2 bg-[#161920] p-4 rounded-xl border border-[#2a2e37]">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-xs uppercase tracking-wider text-[#d4af37]">八步大運排程</h3>
+            <span id="startYun" class="text-xs text-gray-400"></span>
+          </div>
+          <div id="dayun" class="grid grid-cols-4 sm:grid-cols-8 gap-2 text-center text-xs"></div>
+        </div>
+      </div>
+
+      <!-- 流月干支 -->
+      <div class="bg-[#161920] p-4 rounded-xl border border-[#2a2e37]">
+        <h3 class="text-xs uppercase tracking-wider text-[#d4af37] mb-3"><span id="tyearLabel"></span> 年十二流月干支</h3>
+        <div id="liuyue" class="grid grid-cols-4 sm:grid-cols-12 gap-2 text-center text-xs"></div>
+      </div>
+
+      <details class="bg-[#161920] p-4 rounded-xl border border-[#2a2e37]">
+        <summary class="cursor-pointer text-xs text-gray-400">檢視後端 API 原始輸出 JSON</summary>
+        <pre id="raw" class="text-xs mt-3 overflow-x-auto text-emerald-400"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 性別切換按鈕
+    // ==========================================
+    function setGender(val) {
+      document.getElementById('gender').value = val;
+      const isMale = val === 'male';
+      document.getElementById('btnMale').className = isMale
+        ? 'py-2 rounded-lg text-sm font-bold bg-[#d4af37] text-black transition'
+        : 'py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition';
+      document.getElementById('btnFemale').className = !isMale
+        ? 'py-2 rounded-lg text-sm font-bold bg-[#d4af37] text-black transition'
+        : 'py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition';
+    }
+
+    // ==========================================
+    // 手機 iOS 風格五欄滾輪日期時間選擇器
+    // ==========================================
+    const ITEM_HEIGHT = 40;
+    const state = { year: 1980, month: 1, day: 1, hour: 0, minute: 0 };
+
+    function getDaysInMonth(y, m) {
+      return new Date(y, m, 0).getDate();
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function updateDtDisplay() {
+      document.getElementById('dtDisplay').innerText =
+        `${state.year}年 ${pad2(state.month)}月 ${pad2(state.day)}日 ${pad2(state.hour)}時 ${pad2(state.minute)}分`;
+    }
+
+    function getFormattedBirthDatetime() {
+      return `${state.year}-${pad2(state.month)}-${pad2(state.day)} ${pad2(state.hour)}:${pad2(state.minute)}:00`;
+    }
+
+    function buildWheel(elId, values, formatter, initialVal, onSelect) {
+      const el = document.getElementById(elId);
+      el.innerHTML = values.map((v, idx) =>
+        `<div class="wheel-item" data-val="${v}" data-idx="${idx}">${formatter(v)}</div>`
+      ).join('');
+
+      const items = Array.from(el.querySelectorAll('.wheel-item'));
+
+      // 點擊項目直接平滑滾動至該項
+      items.forEach((item, idx) => {
+        item.addEventListener('click', () => {
+          el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
+        });
+      });
+
+      let scrollTimer = null;
+      const syncActive = (triggerCallback = true) => {
+        const idx = Math.min(Math.max(Math.round(el.scrollTop / ITEM_HEIGHT), 0), items.length - 1);
+        items.forEach((it, i) => it.classList.toggle('active', i === idx));
+        const selectedVal = values[idx];
+        if (triggerCallback && selectedVal !== undefined) {
+          onSelect(selectedVal);
+        }
+      };
+
+      el.addEventListener('scroll', () => {
+        syncActive(false);
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          syncActive(true);
+        }, 70);
+      }, { passive: true });
+
+      // 定位初始值
+      const initIdx = Math.max(0, values.indexOf(initialVal));
+      el.scrollTop = initIdx * ITEM_HEIGHT;
+      syncActive(false);
+    }
+
+    function rebuildDayWheel() {
+      const maxDays = getDaysInMonth(state.year, state.month);
+      if (state.day > maxDays) state.day = maxDays;
+      const days = Array.from({ length: maxDays }, (_, i) => i + 1);
+      buildWheel('wDay', days, v => `${pad2(v)}日`, state.day, (val) => {
+        state.day = val;
+        updateDtDisplay();
+      });
+      updateDtDisplay();
+    }
+
+    function initAllWheels() {
+      const years = Array.from({ length: 121 }, (_, i) => 1920 + i); // 1920 ~ 2040
+      const months = Array.from({ length: 12 }, (_, i) => i + 1);
+      const hours = Array.from({ length: 24 }, (_, i) => i);
+      const mins = Array.from({ length: 60 }, (_, i) => i);
+
+      buildWheel('wYear', years, v => `${v}`, state.year, (val) => {
+        state.year = val;
+        rebuildDayWheel();
+      });
+      buildWheel('wMonth', months, v => `${pad2(v)}月`, state.month, (val) => {
+        state.month = val;
+        rebuildDayWheel();
+      });
+      rebuildDayWheel();
+      buildWheel('wHour', hours, v => `${pad2(v)}時`, state.hour, (val) => {
+        state.hour = val;
+        updateDtDisplay();
+      });
+      buildWheel('wMin', mins, v => `${pad2(v)}分`, state.minute, (val) => {
+        state.minute = val;
+        updateDtDisplay();
+      });
+    }
+
+    function jumpTime(h, m) {
+      state.hour = h;
+      state.minute = m;
+      document.getElementById('wHour').scrollTo({ top: h * ITEM_HEIGHT, behavior: 'smooth' });
+      document.getElementById('wMin').scrollTo({ top: m * ITEM_HEIGHT, behavior: 'smooth' });
+      updateDtDisplay();
+    }
+
+    // ==========================================
+    // 59 個全球城市經度選單
+    // ==========================================
+    const CITIES = [
+      { name: "台灣・台北 (25.03°N, 121.57°E)", lon: 121.5654 },
+      { name: "台灣・新北 (25.01°N, 121.47°E)", lon: 121.4657 },
+      { name: "台灣・桃園 (24.99°N, 121.30°E)", lon: 121.3010 },
+      { name: "台灣・新竹 (24.81°N, 120.97°E)", lon: 120.9675 },
+      { name: "台灣・台中 (24.15°N, 120.67°E)", lon: 120.6736 },
+      { name: "台灣・彰化 (24.08°N, 120.54°E)", lon: 120.5387 },
+      { name: "台灣・嘉義 (23.48°N, 120.45°E)", lon: 120.4491 },
+      { name: "台灣・台南 (22.99°N, 120.21°E)", lon: 120.2269 },
+      { name: "台灣・高雄 (22.63°N, 120.30°E)", lon: 120.3014 },
+      { name: "台灣・屏東 (22.67°N, 120.49°E)", lon: 120.4929 },
+      { name: "台灣・宜蘭 (24.75°N, 121.75°E)", lon: 121.7530 },
+      { name: "台灣・花蓮 (23.99°N, 121.60°E)", lon: 121.6015 },
+      { name: "台灣・台東 (22.76°N, 121.14°E)", lon: 121.1440 },
+      { name: "江蘇・徐州 (34.20°N, 117.29°E)", lon: 117.2857 },
+      { name: "江蘇・南京 (32.06°N, 118.80°E)", lon: 118.7969 },
+      { name: "江蘇・蘇州 (31.30°N, 120.59°E)", lon: 120.5853 },
+      { name: "江蘇・無錫 (31.49°N, 120.31°E)", lon: 120.3119 },
+      { name: "北京 (39.90°N, 116.41°E)", lon: 116.4074 },
+      { name: "上海 (31.23°N, 121.47°E)", lon: 121.4737 },
+      { name: "天津 (39.08°N, 117.20°E)", lon: 117.2010 },
+      { name: "重慶 (29.56°N, 106.55°E)", lon: 106.5516 },
+      { name: "浙江・杭州 (30.27°N, 120.16°E)", lon: 120.1551 },
+      { name: "浙江・寧波 (29.87°N, 121.54°E)", lon: 121.5440 },
+      { name: "安徽・合肥 (31.82°N, 117.23°E)", lon: 117.2272 },
+      { name: "山東・濟南 (36.65°N, 117.12°E)", lon: 117.1201 },
+      { name: "山東・青島 (36.07°N, 120.38°E)", lon: 120.3826 },
+      { name: "河南・鄭州 (34.75°N, 113.62°E)", lon: 113.6253 },
+      { name: "河北・石家莊 (38.04°N, 114.51°E)", lon: 114.5149 },
+      { name: "山西・太原 (37.87°N, 112.55°E)", lon: 112.5489 },
+      { name: "遼寧・瀋陽 (41.81°N, 123.43°E)", lon: 123.4315 },
+      { name: "遼寧・大連 (38.91°N, 121.61°E)", lon: 121.6147 },
+      { name: "吉林・長春 (43.82°N, 125.32°E)", lon: 125.3235 },
+      { name: "黑龍江・哈爾濱 (45.80°N, 126.53°E)", lon: 126.5350 },
+      { name: "福建・福州 (26.07°N, 119.30°E)", lon: 119.2965 },
+      { name: "福建・廈門 (24.48°N, 118.09°E)", lon: 118.0894 },
+      { name: "江西・南昌 (28.68°N, 115.86°E)", lon: 115.8579 },
+      { name: "湖北・武漢 (30.59°N, 114.31°E)", lon: 114.3055 },
+      { name: "湖南・長沙 (28.23°N, 112.94°E)", lon: 112.9388 },
+      { name: "廣東・廣州 (23.13°N, 113.26°E)", lon: 113.2644 },
+      { name: "廣東・深圳 (22.54°N, 114.06°E)", lon: 114.0579 },
+      { name: "廣西・南寧 (22.82°N, 108.37°E)", lon: 108.3665 },
+      { name: "海南・海口 (20.04°N, 110.20°E)", lon: 110.1983 },
+      { name: "四川・成都 (30.57°N, 104.07°E)", lon: 104.0668 },
+      { name: "貴州・貴陽 (26.65°N, 106.63°E)", lon: 106.6302 },
+      { name: "雲南・昆明 (24.88°N, 102.83°E)", lon: 102.8329 },
+      { name: "陝西・西安 (34.34°N, 108.94°E)", lon: 108.9398 },
+      { name: "甘肅・蘭州 (36.06°N, 103.83°E)", lon: 103.8343 },
+      { name: "新疆・烏魯木齊 (43.83°N, 87.62°E)", lon: 87.6168 },
+      { name: "西藏・拉薩 (29.65°N, 91.10°E)", lon: 91.1000 },
+      { name: "香港 (22.32°N, 114.17°E)", lon: 114.1694 },
+      { name: "澳門 (22.20°N, 113.54°E)", lon: 113.5439 },
+      { name: "新加坡 (1.35°N, 103.82°E)", lon: 103.8198 },
+      { name: "馬來西亞・吉隆坡 (3.14°N, 101.69°E)", lon: 101.6869 },
+      { name: "日本・東京 (35.68°N, 139.69°E)", lon: 139.6503 },
+      { name: "韓國・首爾 (37.57°N, 126.98°E)", lon: 126.9780 },
+      { name: "澳洲・雪梨 (33.87°S, 151.21°E)", lon: 151.2093 },
+      { name: "美國・洛杉磯 (34.05°N, 118.24°W)", lon: -118.2437 },
+      { name: "美國・紐約 (40.71°N, 74.01°W)", lon: -74.0060 },
+      { name: "英國・倫敦 (51.51°N, 0.13°W)", lon: -0.1278 }
+    ];
+
+    const sel = document.getElementById('citySel');
+    sel.innerHTML = '<option value="">-- 快速帶入城市經度 --</option>' +
+      CITIES.map((c, i) => `<option value="${i}">${c.name}</option>`).join('');
+    sel.addEventListener('change', (e) => {
+      if (e.target.value === '') return;
+      document.getElementById('lon').value = CITIES[parseInt(e.target.value, 10)].lon;
+    });
+
+    const WX_COLOR = { '木': 'text-emerald-400', '火': 'text-rose-400', '土': 'text-amber-500', '金': 'text-yellow-200', '水': 'text-sky-400' };
+    const WX_BG = { '木': 'bg-emerald-500', '火': 'bg-rose-500', '土': 'bg-amber-600', '金': 'bg-yellow-300', '水': 'bg-sky-500' };
+
+    async function runBazi() {
+      const btn = document.getElementById('btnRun');
+      btn.innerText = '排盤計算中...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/v1/bazi', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('name').value,
+            birth_datetime: getFormattedBirthDatetime(),
+            longitude: parseFloat(document.getElementById('lon').value),
+            gender: document.getElementById('gender').value,
+            sect: parseInt(document.getElementById('sect').value, 10),
+            use_eot: document.getElementById('eot').value === 'true',
+            target_year: parseInt(document.getElementById('tyear').value, 10)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || '計算失敗');
+          return;
+        }
+
+        document.getElementById('result').classList.remove('hidden');
+        document.getElementById('tst').innerText = data.meta.true_solar_time;
+        document.getElementById('offset').innerText = (data.meta.total_offset_min >= 0 ? '+' : '') + data.meta.total_offset_min;
+        document.getElementById('lonOff').innerText = data.meta.lon_offset_min;
+        document.getElementById('eotOff').innerText = data.meta.eot_offset_min;
+        document.getElementById('lunarDate').innerText = data.meta.lunar_date;
+        document.getElementById('jieqi').innerText = `前節 ${data.meta.prev_jieqi} ｜ 後節 ${data.meta.next_jieqi}`;
+
+        const cols = [['hour', '時柱'], ['day', '日柱'], ['month', '月柱'], ['year', '年柱']];
+        document.getElementById('pillars').innerHTML = cols.map(([k, label]) => {
+          const p = data.pillars[k];
+          const hiddenHtml = p.hidden.map(h => `<div><span class="${WX_COLOR[h.wuxing]}">${h.gan}</span> <span class="text-gray-400">${h.shishen}</span></div>`).join('');
+          return `<div class="bg-[#161920] p-2.5 sm:p-4 rounded-xl border ${k === 'day' ? 'border-[#d4af37] shadow-lg shadow-[#d4af37]/10' : 'border-[#2a2e37]'}">
+            <div class="text-[11px] text-gray-400 mb-0.5">${label}</div>
+            <div class="text-[11px] font-bold text-[#d4af37] mb-1.5">${p.shishen}</div>
+            <div class="text-2xl sm:text-3xl font-bold ${WX_COLOR[p.gan_wuxing]}">${p.gan}</div>
+            <div class="text-2xl sm:text-3xl font-bold ${WX_COLOR[p.zhi_wuxing]} mt-1">${p.zhi}</div>
+            <div class="text-[11px] mt-2.5 border-t border-[#2a2e37] pt-2 space-y-0.5">${hiddenHtml}</div>
+            <div class="text-[10px] text-gray-400 mt-2 pt-1.5 border-t border-[#2a2e37]/50">${p.nayin}</div>
+            <div class="text-[10px] text-gray-500">${p.xingyun}｜空${p.xunkong}</div>
+          </div>`;
+        }).join('');
+
+        document.getElementById('wuxingBars').innerHTML = Object.entries(data.wuxing_counts).map(([wx, cnt]) => `
+          <div class="flex items-center gap-2">
+            <span class="w-5 font-bold ${WX_COLOR[wx]}">${wx}</span>
+            <div class="flex-1 bg-[#0f1115] h-2.5 rounded-full overflow-hidden">
+              <div class="${WX_BG[wx]} h-full" style="width:${(cnt / 8) * 100}%"></div>
+            </div>
+            <span class="w-4 text-right text-gray-400">${cnt}</span>
+          </div>
+        `).join('');
+
+        document.getElementById('startYun').innerText = data.start_yun_info;
+        document.getElementById('dayun').innerHTML = data.dayun.map(d => `
+          <div class="bg-[#0f1115] p-2 rounded-lg border border-[#2a2e37]">
+            <div class="text-[11px] text-gray-400">${d.start_age}歲</div>
+            <div class="font-bold text-sm text-[#d4af37] my-0.5">${d.pillar}</div>
+            <div class="text-[10px] text-gray-500">${d.start_year}</div>
+          </div>
+        `).join('');
+
+        document.getElementById('tyearLabel').innerText = data.target_year;
+        document.getElementById('liuyue').innerHTML = data.target_liuyue.length
+          ? data.target_liuyue.map(m => `<div class="bg-[#0f1115] p-2 rounded border border-[#2a2e37]"><div class="text-[10px] text-gray-500">${m.month_index}月</div><div class="font-bold text-white mt-0.5">${m.ganzhi}</div></div>`).join('')
+          : '<div class="col-span-12 text-gray-500">目標年份超出前八步大運範圍</div>';
+
+        document.getElementById('raw').innerText = JSON.stringify(data, null, 2);
+      } finally {
+        btn.innerText = '立即排出精準四柱八字';
+        btn.disabled = false;
+      }
+    }
+
+    initAllWheels();
+    runBazi();
+  </script>
+</body>
+
+</html>
